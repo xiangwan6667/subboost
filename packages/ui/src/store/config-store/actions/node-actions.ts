@@ -32,6 +32,7 @@ export function createNodeActions(
         parseErrors: [],
         generatedYaml: "",
         generatedYamlError: null,
+        generatedPolicyTargetContext: undefined,
         listenerPorts: {},
       });
     },

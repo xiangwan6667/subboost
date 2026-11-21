@@ -160,6 +160,7 @@ function HomeSurfaceInner({ adapter }: Props) {
       isLoading: false,
       generatedYaml: "",
       generatedYamlError: null,
+      generatedPolicyTargetContext: undefined,
       history: [],
       historyIndex: -1,
     }));
@@ -182,6 +183,7 @@ function HomeSurfaceInner({ adapter }: Props) {
 
   const isLoadingEditingSubscription = useEditingSubscriptionLoader({
     editSubscriptionId,
+    hasEditingSubscription: Boolean(editingSubscription),
     userId,
     authChecked,
     loadSubscription: adapter?.loadSubscription,

@@ -21,6 +21,7 @@ const PROTOCOL_COLORS: Record<string, string> = {
   wireguard: "text-orange-400",
   ssh: "text-pink-200",
   relay: "text-violet-200",
+  tailscale: "text-sky-400",
 };
 
 export function getProtocolColorClass(type: string | undefined): string {

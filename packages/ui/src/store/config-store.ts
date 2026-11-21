@@ -7,6 +7,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { ConfigActions, ConfigState } from "./config-store/definitions";
 import { initialState } from "./config-store/definitions";
 import { computeGeneratedYamlResult } from "./config-store/generated-yaml";
+import { sameGeneratedPolicyTargetContext } from "./config-store/generated-policy-targets";
 import { createSourceActions } from "./config-store/source-actions";
 import { createNodeActions } from "./config-store/actions/node-actions";
 import { createTemplateActions } from "./config-store/actions/template-actions";
@@ -60,10 +61,18 @@ export const useConfigStore = create<ConfigState & ConfigActions>()(
           if (patch === state) return state;
 
           const next = { ...state, ...(patch as Partial<StoreState>) } as StoreState;
-          const { yaml, error } = computeGeneratedYamlResult(next);
+          const { yaml, error, policyContext } = computeGeneratedYamlResult(next);
 
-          if (yaml === next.generatedYaml && error === next.generatedYamlError) return patch as Partial<StoreState>;
-          return { ...(patch as Partial<StoreState>), generatedYaml: yaml, generatedYamlError: error };
+          if (yaml === next.generatedYaml && error === next.generatedYamlError
+            && sameGeneratedPolicyTargetContext(next.generatedPolicyTargetContext, policyContext)) {
+            return patch as Partial<StoreState>;
+          }
+          return {
+            ...(patch as Partial<StoreState>),
+            generatedYaml: yaml,
+            generatedYamlError: error,
+            generatedPolicyTargetContext: policyContext,
+          };
         });
       };
 

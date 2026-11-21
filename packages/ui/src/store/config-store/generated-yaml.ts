@@ -3,6 +3,7 @@ import { stripImportedNodeControlFieldsFromList } from "@subboost/core/subscript
 import { resolveNodeNameFilter } from "@subboost/core/subscription/node-name-filter";
 import type { ParsedNode } from "@subboost/core/types/node";
 import type { ConfigState } from "./definitions";
+import type { GeneratedPolicyTargetContext } from "./generated-policy-targets";
 
 function buildProxyProvidersFromSources(
   state: ConfigState
@@ -42,6 +43,7 @@ function buildProxyProvidersFromSources(
 export type GeneratedYamlResult = {
   yaml: string;
   error: string | null;
+  policyContext?: GeneratedPolicyTargetContext;
 };
 
 type GenerateClashYamlOptions = Parameters<typeof generateClashYaml>[0];
@@ -96,10 +98,13 @@ export function computeGeneratedYamlResult(state: ConfigState): GeneratedYamlRes
   try {
     const { effectiveNodes } = resolveNodeNameFilter(state.nodes, state.nodeNameFilter);
     const hasPreviewContent = effectiveNodes.length > 0 || Boolean(proxyProviders);
-    const yaml = generateClashYaml(
-      buildGenerateClashYamlOptions(state, proxyProviders, effectiveNodes)
-    );
-    return { yaml: hasPreviewContent ? yaml : "", error: null };
+    let policyContext: GeneratedPolicyTargetContext | undefined;
+    const options = buildGenerateClashYamlOptions(state, proxyProviders, effectiveNodes);
+    if (hasPreviewContent && state.showGroupEmoji === false) {
+      options.onPolicyTargetContext = (context) => { policyContext = context; };
+    }
+    const yaml = generateClashYaml(options);
+    return { yaml: hasPreviewContent ? yaml : "", error: null, policyContext };
   } catch (error) {
     return { yaml: "", error: formatGeneratedYamlError(error) };
   }

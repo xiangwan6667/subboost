@@ -1,6 +1,7 @@
 import type { ConfigActions } from "../definitions";
 import { initialState } from "../definitions";
 import { computeGeneratedYamlResult } from "../generated-yaml";
+import { sameGeneratedPolicyTargetContext } from "../generated-policy-targets";
 import { normalizeNodeNameFilterConfig } from "@subboost/core/subscription/node-name-filter";
 import type { GetState, SetState } from "../store-types";
 
@@ -16,12 +17,14 @@ function restoreHistoryEntry(
     return {
       generatedYaml: entry,
       generatedYamlError: null,
+      generatedPolicyTargetContext: undefined,
     };
   }
 
   return {
     generatedYaml: entry.yaml,
     generatedYamlError: null,
+    generatedPolicyTargetContext: entry.policyContext,
     nodeNameFilter: normalizeNodeNameFilterConfig(entry.nodeNameFilter),
   };
 }
@@ -29,17 +32,18 @@ function restoreHistoryEntry(
 export function createHistoryActions(set: SetState, get: GetState): HistoryActions {
   return {
     generateConfig: () => {
-      const { yaml, error } = computeGeneratedYamlResult(get());
+      const { yaml, error, policyContext } = computeGeneratedYamlResult(get());
       set((state) =>
         state.generatedYaml === yaml && state.generatedYamlError === error
+          && sameGeneratedPolicyTargetContext(state.generatedPolicyTargetContext, policyContext)
           ? state
-          : { generatedYaml: yaml, generatedYamlError: error }
+          : { generatedYaml: yaml, generatedYamlError: error, generatedPolicyTargetContext: policyContext }
       );
       return yaml;
     },
 
     setGeneratedYaml: (yaml: string) => {
-      set({ generatedYaml: yaml, generatedYamlError: null });
+      set({ generatedYaml: yaml, generatedYamlError: null, generatedPolicyTargetContext: undefined });
     },
 
     pushHistory: () => {
@@ -53,6 +57,7 @@ export function createHistoryActions(set: SetState, get: GetState): HistoryActio
           ...state.history.slice(0, state.historyIndex + 1),
           {
             yaml: currentYaml,
+            policyContext: state.generatedPolicyTargetContext,
             nodeNameFilter: normalizeNodeNameFilterConfig(state.nodeNameFilter),
           },
         ].slice(-50); // 最多保留 50 条历史
