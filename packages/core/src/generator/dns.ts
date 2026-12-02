@@ -25,15 +25,6 @@ export function resolveDefaultDnsPolicy(
   const effectiveBaseUrl = providerBaseUrl === DEFAULT_RULE_PROVIDER_BASE_URL
     ? DEFAULT_RULE_PROVIDER_DOWNLOAD_BASE_URL
     : providerBaseUrl;
-  if (effectiveBaseUrl !== providerBaseUrl) {
-    const originalPrefix = `${providerBaseUrl}/`;
-    for (const [name, provider] of Object.entries(providers)) {
-      // Use the template's direct GitHub download host for the same data files.
-      if (provider.url?.startsWith(originalPrefix)) {
-        providers[name] = { ...provider, url: `${effectiveBaseUrl}/${provider.url.slice(originalPrefix.length)}` };
-      }
-    }
-  }
   const groups = [...(config["proxy-groups"] ?? [])];
   const resolvedRuleSets = new Map<string, string>();
   let resolvedProxyTarget: string | undefined;

@@ -20,6 +20,7 @@ import {
   applyDialerProxy 
 } from "./chain";
 import { DEFAULT_DNS_CONFIG, resolveDefaultDnsPolicy } from "./dns";
+import { addRuleProviderDownloadFallback } from "./rule-provider";
 import { resolveProxyGroupModuleName } from "@subboost/core/proxy-group-name";
 import type { ParsedNode } from "@subboost/core/types/node";
 import type {
@@ -629,20 +630,20 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
         (module) => resolveProxyGroupModuleName(module, proxyGroupNameOverrides?.[module.id]) === name
       );
     }),
-  });
+  }) as ClashConfig;
+  const mainModule = PROXY_GROUP_MODULES.find((module) => module.id === "select")!;
+  const mainGroupName = resolveProxyGroupModuleName(mainModule, proxyGroupNameOverrides?.select);
+  const targetName = availablePolicyTargets.includes(mainGroupName) ? mainGroupName : fallbackPolicyTarget;
+  const groupIndex = proxyGroups.findIndex((group) => group.name === targetName);
+  const presentedTarget = presented["proxy-groups"]?.[groupIndex]?.name ?? targetName;
   if (shouldResolveDefaultDns) {
-    const mainModule = PROXY_GROUP_MODULES.find((module) => module.id === "select")!;
-    const mainGroupName = resolveProxyGroupModuleName(mainModule, proxyGroupNameOverrides?.select);
-    const targetName = availablePolicyTargets.includes(mainGroupName) ? mainGroupName : fallbackPolicyTarget;
-    const groupIndex = proxyGroups.findIndex((group) => group.name === targetName);
-    const presentedConfig = presented as ClashConfig;
-    const presentedTarget = presentedConfig["proxy-groups"]?.[groupIndex]?.name ?? targetName;
     presented = resolveDefaultDnsPolicy(
-      presentedConfig,
+      presented,
       presentedTarget === "DIRECT" ? "REJECT" : presentedTarget,
       config.ruleProviderBaseUrl,
     );
   }
+  presented = addRuleProviderDownloadFallback(presented, presentedTarget);
   return (config.sharedHealthChecks === true ? shareHealthChecks(presented) : presented) as unknown as ClashConfig;
 }
 
