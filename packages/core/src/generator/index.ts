@@ -7,6 +7,7 @@ import {
   buildDefaultBaseConfigPatch,
   buildDefaultUserConfig,
 } from "@subboost/core/config/defaults";
+import { DEFAULT_DNS_POLICY_COMMENT } from "../config/base-template";
 import {
   generateProxyGroups,
   generateRules,
@@ -18,7 +19,7 @@ import {
   generateDialerProxyGroups, 
   applyDialerProxy 
 } from "./chain";
-import { DEFAULT_DNS_CONFIG } from "./dns";
+import { DEFAULT_DNS_CONFIG, resolveDefaultDnsPolicy } from "./dns";
 import { resolveProxyGroupModuleName } from "@subboost/core/proxy-group-name";
 import type { ParsedNode } from "@subboost/core/types/node";
 import type {
@@ -219,6 +220,8 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
   assertNoGeneratedSectionsInBaseConfig(baseConfig);
   const baseConfigRecord = baseConfig as unknown as Record<string, unknown>;
   const shouldUseDefaultBaseSections = !hasExplicitBaseConfigYaml;
+  const shouldResolveDefaultDns = shouldUseDefaultBaseSections ||
+    baseConfigYaml.split(/\r?\n/).some((line) => line.trim() === DEFAULT_DNS_POLICY_COMMENT);
   const baseConfigClientFingerprint =
     typeof baseConfigRecord["global-client-fingerprint"] === "string" && baseConfigRecord["global-client-fingerprint"].trim()
       ? String(baseConfigRecord["global-client-fingerprint"]).trim()
@@ -606,7 +609,7 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
     }),
   };
 
-  const presented = applyGroupPresentation(clashConfig, {
+  let presented = applyGroupPresentation(clashConfig, {
     showEmoji: config.showGroupEmoji !== false,
     showIcons: config.showGroupIcons === true,
     iconOverrides: config.groupIconOverrides,
@@ -623,6 +626,19 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
       );
     }),
   });
+  if (shouldResolveDefaultDns) {
+    const mainModule = PROXY_GROUP_MODULES.find((module) => module.id === "select")!;
+    const mainGroupName = resolveProxyGroupModuleName(mainModule, proxyGroupNameOverrides?.select);
+    const targetName = availablePolicyTargets.includes(mainGroupName) ? mainGroupName : fallbackPolicyTarget;
+    const groupIndex = proxyGroups.findIndex((group) => group.name === targetName);
+    const presentedConfig = presented as ClashConfig;
+    const presentedTarget = presentedConfig["proxy-groups"]?.[groupIndex]?.name ?? targetName;
+    presented = resolveDefaultDnsPolicy(
+      presentedConfig,
+      presentedTarget === "DIRECT" ? "REJECT" : presentedTarget,
+      config.ruleProviderBaseUrl,
+    );
+  }
   return (config.sharedHealthChecks === true ? shareHealthChecks(presented) : presented) as unknown as ClashConfig;
 }
 

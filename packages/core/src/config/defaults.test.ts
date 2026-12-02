@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUBBOOST_TEMPLATE_CONFIG_SCHEMA } from "../templates/config-template";
+import { loadMihomoYaml } from "./yaml-schema";
 import {
   DEFAULT_BASE_CONFIG_YAML,
   DEFAULT_SUBBOOST_CONFIG,
@@ -21,7 +22,7 @@ describe("default config builders", () => {
       experimentalCnUseCnRuleSet: true,
       dnsYaml: "",
       mixedPort: 7897,
-      allowLan: true,
+      allowLan: false,
     });
     expect(config.enabledGroups).toContain("select");
     expect(config.enabledRules).toEqual(config.enabledGroups);
@@ -32,25 +33,40 @@ describe("default config builders", () => {
   it("builds the base Clash patch with optional overrides", () => {
     const patch = buildDefaultBaseConfigPatch({
       mixedPort: 12345,
-      allowLan: false,
+      allowLan: true,
     });
 
     expect(patch).toMatchObject({
       "mixed-port": 12345,
-      "allow-lan": false,
+      "allow-lan": true,
       mode: "rule",
       "log-level": "info",
+      ipv6: false,
+      "keep-alive-interval": 30,
+      "keep-alive-idle": 600,
+      tun: {
+        enable: false,
+        stack: "mixed",
+        "strict-route": true,
+        "dns-hijack": ["any:53", "tcp://any:53"],
+      },
       profile: {
         "store-selected": true,
-        "store-fake-ip": false,
+        "store-fake-ip": true,
       },
       sniffer: {
         enable: true,
         "parse-pure-ip": true,
       },
     });
-    expect(patch.dns?.enable).toBe(true);
-    expect(patch["geox-url"]?.geoip).toContain("MetaCubeX");
+    expect(patch.dns).toMatchObject({
+      enable: true,
+      "cache-algorithm": "arc",
+      "respect-rules": false,
+      "proxy-server-nameserver": patch.dns?.nameserver,
+      "direct-nameserver": patch.dns?.nameserver,
+    });
+    expect(patch.dns).not.toHaveProperty("fallback");
 
     const defaultPatch = buildDefaultBaseConfigPatch();
     expect(defaultPatch).toMatchObject({
@@ -80,14 +96,12 @@ describe("default config builders", () => {
       testUrl: DEFAULT_SUBBOOST_CONFIG.testUrl,
       testInterval: DEFAULT_SUBBOOST_CONFIG.testInterval,
       ruleProviderBaseUrl: DEFAULT_SUBBOOST_CONFIG.ruleProviderBaseUrl,
+      dnsYaml: DEFAULT_BASE_CONFIG_YAML,
     });
     expect(config.enabledProxyGroups.length).toBeGreaterThan(0);
   });
 
-  it("keeps the default YAML example aligned with important base defaults", () => {
-    expect(DEFAULT_BASE_CONFIG_YAML).toContain(`mixed-port: ${DEFAULT_SUBBOOST_CONFIG.mixedPort}`);
-    expect(DEFAULT_BASE_CONFIG_YAML).toContain(`allow-lan: ${DEFAULT_SUBBOOST_CONFIG.allowLan}`);
-    expect(DEFAULT_BASE_CONFIG_YAML).toContain("sniffer:");
-    expect(DEFAULT_BASE_CONFIG_YAML).toContain("QUIC: {ports: [443, 8443]}");
+  it("uses the same base configuration in the editor and generator", () => {
+    expect(loadMihomoYaml(DEFAULT_BASE_CONFIG_YAML)).toEqual(buildDefaultBaseConfigPatch());
   });
 });

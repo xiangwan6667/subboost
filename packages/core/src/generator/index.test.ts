@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BaseConfigYamlError, generateClashConfig, generateClashYaml } from "./index";
+import { DEFAULT_BASE_CONFIG_YAML } from "../config/defaults";
+import { loadMihomoYaml } from "../config/yaml-schema";
 import type { ParsedNode } from "@subboost/core/types/node";
 
 function ssNode(patch: Partial<ParsedNode> = {}): ParsedNode {
@@ -17,6 +19,96 @@ function ssNode(patch: Partial<ParsedNode> = {}): ParsedNode {
 const REALITY_PUBLIC_KEY = "A".repeat(43);
 
 describe("generateClashConfig", () => {
+  it("links the default DNS policy to generated providers and the displayed proxy group", () => {
+    const options = {
+      nodes: [ssNode()],
+      template: "minimal" as const,
+      proxyGroupNameOverrides: { select: "🚀 Main Proxy" },
+      userConfig: { showGroupEmoji: false },
+    };
+    const config = generateClashConfig(options);
+    expect(loadMihomoYaml(generateClashYaml(options))).toMatchObject({
+      dns: config.dns,
+      "rule-providers": config["rule-providers"],
+      "proxy-groups": config["proxy-groups"],
+    });
+
+    const policy = config.dns?.["nameserver-policy"] ?? {};
+    expect(Object.keys(policy)).toEqual([
+      "raw.githubusercontent.com",
+      "rule-set:subboost-dns-google-gemini,subboost-dns-openai,subboost-dns-anthropic,subboost-dns-category-ai-chat-!cn,subboost-dns-youtube,subboost-dns-google",
+      "rule-set:private,geolocation-cn",
+      "rule-set:geolocation-!cn",
+      "rule-set:cn",
+    ]);
+    expect(policy["rule-set:geolocation-!cn"]).toEqual([
+      "https://1.1.1.1/dns-query#Main%20Proxy",
+      "https://8.8.8.8/dns-query#Main%20Proxy",
+    ]);
+    expect(config["proxy-groups"]).toContainEqual(expect.objectContaining({ name: "Main Proxy" }));
+    expect(config["rule-providers"]?.["subboost-dns-openai"]?.url).toBe(
+      "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs",
+    );
+    for (const selector of Object.keys(policy).filter((key) => key.startsWith("rule-set:"))) {
+      for (const name of selector.slice("rule-set:".length).split(",")) {
+        expect(config["rule-providers"]?.[name]).toMatchObject({ behavior: "domain", format: "mrs" });
+      }
+    }
+    expect(config.rules?.some((rule) => rule.startsWith("RULE-SET,openai,"))).toBe(false);
+  });
+
+  it("keeps built-in DNS links when the editor changes other base settings", () => {
+    const options = { nodes: [ssNode()], proxyGroupNameOverrides: { select: "A&B" } };
+    const defaults = generateClashConfig(options);
+    const edited = generateClashConfig({
+      ...options,
+      userConfig: { dnsYaml: DEFAULT_BASE_CONFIG_YAML.replace("mixed-port: 7897", "mixed-port: 17897") },
+    });
+    expect(edited).toEqual({ ...defaults, "mixed-port": 17897 });
+    expect(edited["proxy-groups"]).toContainEqual({
+      name: "SubBoost DNS",
+      type: "select",
+      proxies: ["🚀 A&B"],
+      hidden: true,
+    });
+    expect(edited.dns?.["nameserver-policy"]?.["rule-set:geolocation-!cn"]?.[0]).toBe(
+      "https://1.1.1.1/dns-query#SubBoost%20DNS",
+    );
+  });
+
+  it("keeps a custom routing provider with a name also used by the built-in DNS policy", () => {
+    const config = generateClashConfig({
+      nodes: [ssNode()],
+      template: "minimal",
+      customRuleSets: [{
+        id: "openai",
+        name: "Custom IPs",
+        path: "https://rules.example.test/custom.mrs",
+        behavior: "ipcidr",
+        target: "DIRECT",
+      }],
+    });
+    expect(config["rule-providers"]?.openai?.behavior).toBe("ipcidr");
+    expect(config["rule-providers"]?.["subboost-dns-openai"]?.behavior).toBe("domain");
+    expect(config.dns?.["nameserver-policy"]).toHaveProperty(
+      ["rule-set:subboost-dns-google-gemini,subboost-dns-openai,subboost-dns-anthropic,subboost-dns-category-ai-chat-!cn,subboost-dns-youtube,subboost-dns-google"],
+    );
+    expect(config.rules).toContain("RULE-SET,openai,DIRECT");
+  });
+
+  it("preserves previously saved base and DNS settings", () => {
+    const config = generateClashConfig({
+      nodes: [ssNode()],
+      userConfig: {
+        dnsYaml: "allow-lan: true\nprofile:\n  store-fake-ip: false\ndns:\n  enable: false\n",
+      },
+    });
+    expect(config["allow-lan"]).toBe(true);
+    expect(config.profile).toEqual({ "store-fake-ip": false });
+    expect(config.dns).toEqual({ enable: false });
+    expect(config).not.toHaveProperty("tun");
+  });
+
   it("treats explicit empty base YAML as a strict patch instead of re-adding defaults", () => {
     const config = generateClashConfig({
       nodes: [ssNode()],
