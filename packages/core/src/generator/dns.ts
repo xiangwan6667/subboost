@@ -1,6 +1,7 @@
-import { DEFAULT_BASE_CONFIG, DEFAULT_BASE_RULE_PROVIDER_URL } from "../config/base-template";
-import { DEFAULT_RULE_PROVIDER_BASE_URL } from "../rules/metadata";
+import { DEFAULT_BASE_CONFIG } from "../config/base-template";
+import { DEFAULT_RULE_PROVIDER_BASE_URL, DEFAULT_RULE_PROVIDER_DOWNLOAD_BASE_URL } from "../rules/provider-config";
 import type { ClashConfig } from "../types/config";
+import { buildBuiltinRuleProvider } from "./rule-provider";
 
 export const DEFAULT_DNS_CONFIG = DEFAULT_BASE_CONFIG.dns;
 
@@ -22,7 +23,7 @@ export function resolveDefaultDnsPolicy(
 
   const providers = { ...config["rule-providers"] };
   const effectiveBaseUrl = providerBaseUrl === DEFAULT_RULE_PROVIDER_BASE_URL
-    ? DEFAULT_BASE_RULE_PROVIDER_URL
+    ? DEFAULT_RULE_PROVIDER_DOWNLOAD_BASE_URL
     : providerBaseUrl;
   if (effectiveBaseUrl !== providerBaseUrl) {
     const originalPrefix = `${providerBaseUrl}/`;
@@ -50,14 +51,7 @@ export function resolveDefaultDnsPolicy(
     const preferredName = `subboost-dns-${id}`;
     let name = preferredName;
     for (let suffix = 2; Object.hasOwn(providers, name); suffix += 1) name = `${preferredName}-${suffix}`;
-    providers[name] = {
-      type: "http",
-      behavior: "domain",
-      format: "mrs",
-      interval: 86400,
-      url,
-      path: `./ruleset/${name}.mrs`,
-    };
+    providers[name] = buildBuiltinRuleProvider({ id: name, behavior: "domain", path: `geosite/${id}.mrs` }, effectiveBaseUrl);
     resolvedRuleSets.set(id, name);
     return name;
   }

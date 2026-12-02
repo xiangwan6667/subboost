@@ -171,7 +171,7 @@ describe("local shared core generation contract", () => {
     expect(rules).toContain("IP-CIDR,203.0.113.0/24,Media,no-resolve");
     expect(rules).toContain("PROCESS-NAME,curl,Media");
     expect(rules).toContain("RULE-SET,cn,🔒 国内服务");
-    expect(rules.at(-1)).toBe("MATCH,🐟 Final Local");
+    expect(rules.slice(-2)).toEqual(["MATCH,🐟 Final Local", "NETWORK,udp,REJECT"]);
     expect(generateClashYaml({ ...persisted })).toContain("proxy-groups:");
   });
 

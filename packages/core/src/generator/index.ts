@@ -600,13 +600,17 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
     },
     
     // 规则（包含自定义分流组的规则）
-    rules: generateRules({
-      ...generateOpts,
-      customRules: config.customRules,
-      ruleOrder: config.ruleOrder,
-      availablePolicyTargets,
-      fallbackPolicyTarget,
-    }),
+    rules: [
+      ...generateRules({
+        ...generateOpts,
+        customRules: config.customRules,
+        ruleOrder: config.ruleOrder,
+        availablePolicyTargets,
+        fallbackPolicyTarget,
+      }),
+      // Mihomo skips UDP-incompatible targets, including MATCH, then implicitly uses DIRECT.
+      "NETWORK,udp,REJECT",
+    ],
   };
 
   let presented = applyGroupPresentation(clashConfig, {

@@ -2,7 +2,6 @@ import { loadMihomoYaml } from "./yaml-schema";
 import type { ClashConfig, DNSConfig } from "../types/config";
 
 export const DEFAULT_DNS_POLICY_COMMENT = "# SubBoost 自动关联下方 DNS 分流的内置规则集和 #Proxy。";
-export const DEFAULT_BASE_RULE_PROVIDER_URL = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo";
 
 export const DEFAULT_BASE_CONFIG_YAML = `# 基础配置
 mixed-port: 7897

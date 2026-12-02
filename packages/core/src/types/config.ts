@@ -44,6 +44,7 @@ export interface RuleProvider {
   behavior: string;
   url?: string;
   path?: string;
+  proxy?: string;
   interval?: number;
   format?: string;
   [key: string]: unknown;

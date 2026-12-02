@@ -30,6 +30,7 @@ import { createRuleTargetActivation } from "./rule-target-activation";
 import { buildRuleSetUrlFromPath } from "@subboost/core/rules/rule-model";
 import { collectLogicRuleSetIds } from "@subboost/core/rules/custom-rule-value";
 import { buildTypedProxyGroup } from "./proxy-group-type";
+import { buildBuiltinRuleProvider } from "./rule-provider";
 
 export { PROXY_GROUP_MODULES };
 export type { ProxyGroupModule, ProxyGroupRule };
@@ -494,28 +495,14 @@ export function generateRuleProviders(options: ProxyGroupGenerateOptions): Recor
     for (const rule of proxyModule.rules) {
       if (!activation.builtinRuleActive(proxyModule.id, rule.id) &&
           (!referencedIds.has(rule.id) || activeCustomIds.has(rule.id) || providers[rule.id])) continue;
-      providers[rule.id] = {
-        type: "http",
-        behavior: rule.behavior,
-        url: `${ruleProviderBaseUrl}/${rule.path}`,
-        path: `./ruleset/${rule.id}.mrs`,
-        interval: 86400,
-        format: "mrs",
-      };
+      providers[rule.id] = buildBuiltinRuleProvider(rule, ruleProviderBaseUrl);
     }
   }
 
   if (((options.experimentalCnUseCnRuleSet && enabledSet.has("cn")) ||
       (referencedIds.has(EXPERIMENTAL_CN_RULE.id) && !customRuleSets.some((rule) => rule.id === EXPERIMENTAL_CN_RULE.id))) &&
       !providers[EXPERIMENTAL_CN_RULE.id]) {
-    providers[EXPERIMENTAL_CN_RULE.id] = {
-      type: "http",
-      behavior: EXPERIMENTAL_CN_RULE.behavior,
-      url: `${ruleProviderBaseUrl}/${EXPERIMENTAL_CN_RULE.path}`,
-      path: `./ruleset/${EXPERIMENTAL_CN_RULE.id}.mrs`,
-      interval: 86400,
-      format: "mrs",
-    };
+    providers[EXPERIMENTAL_CN_RULE.id] = buildBuiltinRuleProvider(EXPERIMENTAL_CN_RULE, ruleProviderBaseUrl);
   }
 
   // 用户新增规则集统一由 customRuleSets 提供，不再挂在某个分流组对象上。

@@ -46,12 +46,13 @@ describe("generateClashConfig", () => {
       "https://8.8.8.8/dns-query#Main%20Proxy",
     ]);
     expect(config["proxy-groups"]).toContainEqual(expect.objectContaining({ name: "Main Proxy" }));
-    expect(config["rule-providers"]?.["subboost-dns-openai"]?.url).toBe(
-      "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs",
-    );
+    expect(config["rule-providers"]?.["subboost-dns-openai"]).toMatchObject({
+      url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs",
+      proxy: "DIRECT",
+    });
     for (const selector of Object.keys(policy).filter((key) => key.startsWith("rule-set:"))) {
       for (const name of selector.slice("rule-set:".length).split(",")) {
-        expect(config["rule-providers"]?.[name]).toMatchObject({ behavior: "domain", format: "mrs" });
+        expect(config["rule-providers"]?.[name]).toMatchObject({ behavior: "domain", format: "mrs", proxy: "DIRECT" });
       }
     }
     expect(config.rules?.some((rule) => rule.startsWith("RULE-SET,openai,"))).toBe(false);
@@ -89,11 +90,45 @@ describe("generateClashConfig", () => {
       }],
     });
     expect(config["rule-providers"]?.openai?.behavior).toBe("ipcidr");
+    expect(config["rule-providers"]?.openai).not.toHaveProperty("proxy");
     expect(config["rule-providers"]?.["subboost-dns-openai"]?.behavior).toBe("domain");
     expect(config.dns?.["nameserver-policy"]).toHaveProperty(
       ["rule-set:subboost-dns-google-gemini,subboost-dns-openai,subboost-dns-anthropic,subboost-dns-category-ai-chat-!cn,subboost-dns-youtube,subboost-dns-google"],
     );
     expect(config.rules).toContain("RULE-SET,openai,DIRECT");
+  });
+
+  it("downloads built-in rule providers directly with the built-in source even in a saved base config", () => {
+    const options = { nodes: [ssNode()], template: "minimal" as const };
+    const useDefaults = generateClashConfig({
+      ...options,
+      userConfig: { dnsYaml: "dns:\n  enable: false\n" },
+    });
+    expect(useDefaults["rule-providers"]?.["cn-ip"]).toMatchObject({ behavior: "ipcidr", proxy: "DIRECT" });
+    expect(useDefaults["rule-providers"]?.cn).toMatchObject({ behavior: "domain", proxy: "DIRECT" });
+
+    const useMirror = generateClashConfig({
+      ...options,
+      userConfig: { ruleProviderBaseUrl: "https://mirror.example.test" },
+    });
+    for (const name of ["cn-ip", "subboost-dns-openai"]) {
+      expect(useMirror["rule-providers"]?.[name]?.url).toMatch(/^https:\/\/mirror\.example\.test\//);
+      expect(useMirror["rule-providers"]?.[name]).not.toHaveProperty("proxy");
+    }
+  });
+
+  it("rejects UDP only after routing rules and the selected MATCH policy have had a chance to match", () => {
+    const yaml = generateClashYaml({
+      nodes: [ssNode()],
+      userConfig: {
+        dnsYaml: "",
+        enabledGroups: ["select", "final"],
+        customRules: [{ id: "local-udp", type: "NETWORK", value: "udp", target: "DIRECT" }],
+      },
+    });
+    expect(loadMihomoYaml(yaml)).toMatchObject({
+      rules: ["NETWORK,udp,DIRECT", "MATCH,🐟 漏网之鱼", "NETWORK,udp,REJECT"],
+    });
   });
 
   it("preserves previously saved base and DNS settings", () => {

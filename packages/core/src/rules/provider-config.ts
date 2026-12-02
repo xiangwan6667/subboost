@@ -31,5 +31,6 @@ export const RULE_PROVIDER_CONFIG = {
 } as const;
 
 export const DEFAULT_RULE_PROVIDER_BASE_URL = RULE_PROVIDER_CONFIG.baseUrl;
+export const DEFAULT_RULE_PROVIDER_DOWNLOAD_BASE_URL = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo";
 export const RULE_CATEGORIES = RULE_PROVIDER_CONFIG.categories;
 export type RuleCategory = keyof typeof RULE_CATEGORIES;
