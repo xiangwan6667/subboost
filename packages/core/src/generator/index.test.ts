@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BaseConfigYamlError, generateClashConfig, generateClashYaml } from "./index";
 import { DEFAULT_BASE_CONFIG_YAML } from "../config/defaults";
 import { loadMihomoYaml } from "../config/yaml-schema";
+import { DEFAULT_RULE_PROVIDER_BASE_URL } from "../rules/provider-config";
 import type { ParsedNode } from "@subboost/core/types/node";
 
 function ssNode(patch: Partial<ParsedNode> = {}): ParsedNode {
@@ -34,12 +35,6 @@ describe("generateClashConfig", () => {
     });
 
     const policy = config.dns?.["nameserver-policy"] ?? {};
-    const downloadGroup = config["proxy-groups"]?.find((group) => group.name === "SubBoost Rule Providers");
-    expect(downloadGroup).toMatchObject({
-      type: "fallback",
-      hidden: true,
-      proxies: ["DIRECT", "Main Proxy"],
-    });
     expect(Object.keys(policy)).toEqual([
       "raw.githubusercontent.com",
       "rule-set:subboost-dns-google-gemini,subboost-dns-openai,subboost-dns-anthropic,subboost-dns-category-ai-chat-!cn,subboost-dns-youtube,subboost-dns-google",
@@ -53,16 +48,12 @@ describe("generateClashConfig", () => {
     ]);
     expect(config["proxy-groups"]).toContainEqual(expect.objectContaining({ name: "Main Proxy" }));
     expect(config["rule-providers"]?.["subboost-dns-openai"]).toMatchObject({
-      url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs",
-      proxy: "SubBoost Rule Providers",
+      url: `${DEFAULT_RULE_PROVIDER_BASE_URL}/geosite/openai.mrs`,
     });
     for (const selector of Object.keys(policy).filter((key) => key.startsWith("rule-set:"))) {
       for (const name of selector.slice("rule-set:".length).split(",")) {
-        expect(config["rule-providers"]?.[name]).toMatchObject({
-          behavior: "domain",
-          format: "mrs",
-          proxy: "SubBoost Rule Providers",
-        });
+        expect(config["rule-providers"]?.[name]).toMatchObject({ behavior: "domain", format: "mrs" });
+        expect(config["rule-providers"]?.[name]).not.toHaveProperty("proxy");
       }
     }
     expect(config.rules?.some((rule) => rule.startsWith("RULE-SET,openai,"))).toBe(false);
@@ -108,18 +99,17 @@ describe("generateClashConfig", () => {
     expect(config.rules).toContain("RULE-SET,openai,DIRECT");
   });
 
-  it("sets the download route only for built-in rule providers in a saved base config", () => {
+  it("leaves rule provider downloads to the configured routing rules", () => {
     const options = { nodes: [ssNode()], template: "minimal" as const };
-    const useDefaults = generateClashConfig({
+    const useSavedConfig = generateClashConfig({
       ...options,
       userConfig: { dnsYaml: "dns:\n  enable: false\n" },
     });
-    expect(useDefaults["rule-providers"]?.["cn-ip"]).toMatchObject({
+    expect(useSavedConfig["rule-providers"]?.["cn-ip"]).toMatchObject({
       behavior: "ipcidr",
-      url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs",
-      proxy: "SubBoost Rule Providers",
+      url: `${DEFAULT_RULE_PROVIDER_BASE_URL}/geoip/cn.mrs`,
     });
-    expect(useDefaults["rule-providers"]?.cn).toMatchObject({ behavior: "domain", proxy: "SubBoost Rule Providers" });
+    expect(useSavedConfig["rule-providers"]?.cn).toMatchObject({ behavior: "domain" });
 
     const useMirror = generateClashConfig({
       ...options,
@@ -127,24 +117,13 @@ describe("generateClashConfig", () => {
     });
     for (const name of ["cn-ip", "subboost-dns-openai"]) {
       expect(useMirror["rule-providers"]?.[name]?.url).toMatch(/^https:\/\/mirror\.example\.test\//);
-      expect(useMirror["rule-providers"]?.[name]).not.toHaveProperty("proxy");
     }
-    expect(useMirror["proxy-groups"]?.some((group) => group.name === "SubBoost Rule Providers")).toBe(false);
-  });
-
-  it("keeps direct downloads when there is no proxy node or provider", () => {
-    const config = generateClashConfig({ nodes: [] });
-    expect(config["rule-providers"]?.["cn-ip"]?.proxy).toBe("DIRECT");
-    expect(config["proxy-groups"]?.some((group) => group.name === "SubBoost Rule Providers")).toBe(false);
-  });
-
-  it("keeps the download group name distinct from imported proxy providers", () => {
-    const config = generateClashConfig({
-      nodes: [],
-      proxyProviders: { "SubBoost Rule Providers": { type: "http", url: "https://nodes.example.test/provider" } },
-    });
-    expect(config["rule-providers"]?.["cn-ip"]?.proxy).toBe("SubBoost Rule Providers (2)");
-    expect(config["proxy-groups"]?.some((group) => group.name === "SubBoost Rule Providers (2)")).toBe(true);
+    for (const config of [useSavedConfig, useMirror]) {
+      for (const provider of Object.values(config["rule-providers"] ?? {})) {
+        expect(provider).not.toHaveProperty("proxy");
+      }
+      expect(config["proxy-groups"]?.some((group) => group.name === "SubBoost Rule Providers")).toBe(false);
+    }
   });
 
   it("rejects UDP only after routing rules and the selected MATCH policy have had a chance to match", () => {

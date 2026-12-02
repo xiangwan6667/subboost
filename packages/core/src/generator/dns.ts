@@ -1,5 +1,4 @@
 import { DEFAULT_BASE_CONFIG } from "../config/base-template";
-import { DEFAULT_RULE_PROVIDER_BASE_URL, DEFAULT_RULE_PROVIDER_DOWNLOAD_BASE_URL } from "../rules/provider-config";
 import type { ClashConfig } from "../types/config";
 import { buildBuiltinRuleProvider } from "./rule-provider";
 
@@ -22,9 +21,6 @@ export function resolveDefaultDnsPolicy(
   if (dns?.enable === false || !policy || typeof policy !== "object" || Array.isArray(policy)) return config;
 
   const providers = { ...config["rule-providers"] };
-  const effectiveBaseUrl = providerBaseUrl === DEFAULT_RULE_PROVIDER_BASE_URL
-    ? DEFAULT_RULE_PROVIDER_DOWNLOAD_BASE_URL
-    : providerBaseUrl;
   const groups = [...(config["proxy-groups"] ?? [])];
   const resolvedRuleSets = new Map<string, string>();
   let resolvedProxyTarget: string | undefined;
@@ -34,15 +30,15 @@ export function resolveDefaultDnsPolicy(
     const resolved = resolvedRuleSets.get(id);
     if (resolved) return resolved;
 
-    const url = `${effectiveBaseUrl}/geosite/${id}.mrs`;
+    const path = `geosite/${id}.mrs`;
     const existing = providers[id];
-    if (existing?.url === url && existing.behavior === "domain" && existing.format === "mrs") return id;
+    if (existing?.url === `${providerBaseUrl}/${path}` && existing.behavior === "domain" && existing.format === "mrs") return id;
 
     // DNS may still need a provider when its routing rule was disabled or replaced.
     const preferredName = `subboost-dns-${id}`;
     let name = preferredName;
     for (let suffix = 2; Object.hasOwn(providers, name); suffix += 1) name = `${preferredName}-${suffix}`;
-    providers[name] = buildBuiltinRuleProvider({ id: name, behavior: "domain", path: `geosite/${id}.mrs` }, effectiveBaseUrl);
+    providers[name] = buildBuiltinRuleProvider({ id: name, behavior: "domain", path }, providerBaseUrl);
     resolvedRuleSets.set(id, name);
     return name;
   }
