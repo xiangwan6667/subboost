@@ -458,8 +458,11 @@ function buildCanonicalRuleEntries(options: Omit<RulesGenerateOptions, "ruleOrde
 
   if (Boolean(experimentalCnUseCnRuleSet) && enabledSet.has("cn")) {
     const target = resolvePolicyTarget(resolveModuleName("cn", proxyGroupNameOverrides));
+    // The broad cn provider includes this international STUN endpoint. Let later policies handle its UDP probes.
+    const blackberryStun = "AND,((NETWORK,udp),(DST-PORT,3478),(DOMAIN,stun.voip.blackberry.com))";
+    const cnRule = `AND,((RULE-SET,${EXPERIMENTAL_CN_RULE.id}),(NOT,((${blackberryStun})))),${target}`;
     entries.push(
-      buildSpecialRuleEntry("special:experimental-cn", `RULE-SET,${EXPERIMENTAL_CN_RULE.id},${target}`, EXPERIMENTAL_CN_RULE.name, target)
+      buildSpecialRuleEntry("special:experimental-cn", cnRule, EXPERIMENTAL_CN_RULE.name, target)
     );
   }
 

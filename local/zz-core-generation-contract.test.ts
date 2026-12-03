@@ -170,7 +170,7 @@ describe("local shared core generation contract", () => {
     expect(listeners.map((listener) => listener.name)).toEqual(["base-listener", "mixed0", "mixed1"]);
     expect(rules).toContain("IP-CIDR,203.0.113.0/24,Media,no-resolve");
     expect(rules).toContain("PROCESS-NAME,curl,Media");
-    expect(rules).toContain("RULE-SET,cn,🔒 国内服务");
+    expect(rules).toContain("AND,((RULE-SET,cn),(NOT,((AND,((NETWORK,udp),(DST-PORT,3478),(DOMAIN,stun.voip.blackberry.com)))))),🔒 国内服务");
     expect(rules.slice(-2)).toEqual(["MATCH,🐟 Final Local", "NETWORK,udp,REJECT"]);
     expect(generateClashYaml({ ...persisted })).toContain("proxy-groups:");
   });
@@ -255,7 +255,7 @@ describe("local shared core generation contract", () => {
     expect(rules).toContain("PROCESS-NAME,curl,DIRECT");
     expect(rules).not.toContain("PROCESS-NAME,curl,DIRECT,no-resolve");
     expect(rules).toContain("RULE-SET,set,DIRECT,no-resolve");
-    expect(rules).toContain("RULE-SET,cn,DIRECT");
+    expect(rules).toContain("AND,((RULE-SET,cn),(NOT,((AND,((NETWORK,udp),(DST-PORT,3478),(DOMAIN,stun.voip.blackberry.com)))))),DIRECT");
   });
 
   it("rejects unsafe base YAML sections before local YAML generation", () => {

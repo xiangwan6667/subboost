@@ -5,6 +5,14 @@ import { buildBuiltinRuleProvider } from "./rule-provider";
 export const DEFAULT_DNS_CONFIG = DEFAULT_BASE_CONFIG.dns;
 
 const ruleSetPrefix = "rule-set:";
+const defaultPolicy = DEFAULT_DNS_CONFIG["nameserver-policy"] ?? {};
+// Older editor exports could lose all YAML comments on save.
+export function hasLegacyDefaultDnsPolicy(config: ClashConfig): boolean {
+  const policy = config.dns?.["nameserver-policy"];
+  return !!policy && Object.entries(defaultPolicy).every(([selector, servers]) =>
+    JSON.stringify(policy[selector]) === JSON.stringify(servers));
+}
+
 const defaultDnsRuleSets = new Set(
   Object.keys(DEFAULT_DNS_CONFIG["nameserver-policy"] ?? {})
     .filter((selector) => selector.startsWith(ruleSetPrefix))
@@ -26,7 +34,10 @@ export function resolveDefaultDnsPolicy(
   let resolvedProxyTarget: string | undefined;
 
   function resolveRuleSet(id: string): string {
-    if (!defaultDnsRuleSets.has(id)) return id;
+    if (!defaultDnsRuleSets.has(id)) {
+      if (!Object.hasOwn(providers, id)) throw new Error(`DNS 分流引用了不存在的规则集：${id}`);
+      return id;
+    }
     const resolved = resolvedRuleSets.get(id);
     if (resolved) return resolved;
 
@@ -63,6 +74,12 @@ export function resolveDefaultDnsPolicy(
     });
   }
 
+  const bootstrap: Record<string, string[]> = {};
+  const explicitHosts = new Set(Object.keys(policy).map((key) => key.toLowerCase()));
+  function addBootstrapHost(host: string) {
+    if (dns?.nameserver?.length && !explicitHosts.has(host)) bootstrap[host] = dns.nameserver;
+  }
+
   const resolvedPolicy = Object.fromEntries(Object.entries(policy).map(([selector, servers]) => [
     selector.startsWith(ruleSetPrefix)
       ? ruleSetPrefix + selector.slice(ruleSetPrefix.length).split(",").map(resolveRuleSet).join(",")
@@ -71,9 +88,16 @@ export function resolveDefaultDnsPolicy(
       ? servers.map((server) => typeof server === "string" ? resolveServer(server) : server)
       : typeof servers === "string" ? resolveServer(servers) : servers,
   ]));
+  for (const provider of Object.values(providers)) {
+    if (provider.type !== "http" || !provider.url || !URL.canParse(provider.url)) continue;
+    const { protocol, hostname, pathname } = new URL(provider.url);
+    if (!["http:", "https:"].includes(protocol) || /^[\d.]+$/.test(hostname) || hostname.startsWith("[")) continue;
+    addBootstrapHost(hostname);
+    if (hostname === "github.com" && /^\/[^/]+\/[^/]+\/raw\//.test(pathname)) addBootstrapHost("raw.githubusercontent.com");
+  }
   return {
     ...config,
-    dns: { ...dns, "nameserver-policy": resolvedPolicy },
+    dns: { ...dns, "nameserver-policy": { ...bootstrap, ...resolvedPolicy } },
     "rule-providers": providers,
     "proxy-groups": groups,
   };

@@ -4,6 +4,8 @@ import type { ClashConfig, DNSConfig } from "../types/config";
 export const DEFAULT_DNS_POLICY_COMMENT = "# SubBoost 自动关联下方 DNS 分流的内置规则集和 #Proxy。";
 
 export const DEFAULT_BASE_CONFIG_YAML = `# 基础配置
+# 生成时自动关联 DNS 规则集、规则源域名和 #Proxy；设为 false 可完全自定义。
+x-subboost-dns-policy: true
 mixed-port: 7897
 allow-lan: false
 mode: rule
@@ -45,10 +47,7 @@ dns:
   proxy-server-nameserver: *encrypted_dns
   direct-nameserver: *encrypted_dns
   direct-nameserver-follow-policy: false
-  ${DEFAULT_DNS_POLICY_COMMENT}
   nameserver-policy:
-    # 规则集首次下载时，资源域名可以独立于代理解析。
-    "raw.githubusercontent.com": *encrypted_dns
     "rule-set:google-gemini,openai,anthropic,category-ai-chat-!cn,youtube,google": &overseas_dns ["https://1.1.1.1/dns-query#Proxy","https://8.8.8.8/dns-query#Proxy"]
     "rule-set:private,geolocation-cn": *encrypted_dns
     "rule-set:geolocation-!cn": *overseas_dns
@@ -57,6 +56,7 @@ dns:
     - "*.lan"
     - "stun.*.*.*"
     - "stun.*.*"
+    - "global.stun.twilio.com"
     - "time.windows.com"
     - "time.nist.gov"
     - "time.apple.com"

@@ -76,7 +76,7 @@ describe("rule generator", () => {
       editable: false,
     });
     expect(entries.some((entry) => entry.key === "special:apple-tvplus")).toBe(false);
-    expect(texts).toContain("RULE-SET,cn,🔒 CN Direct");
+    expect(texts).toContain("AND,((RULE-SET,cn),(NOT,((AND,((NETWORK,udp),(DST-PORT,3478),(DOMAIN,stun.voip.blackberry.com)))))),🔒 CN Direct");
     expect(texts).toContain("MATCH,🐟 Final");
     expect(texts.find((text) => text.startsWith("RULE-SET,cn-ip,"))).toBe("RULE-SET,cn-ip,🔒 CN Direct");
   });
@@ -531,7 +531,7 @@ describe("rule generator", () => {
     expect(texts).toContain("RULE-SET,custom-set,Regional,no-resolve");
     expect(texts).not.toContain("RULE-SET,cn-ip,🔒 国内服务,no-resolve");
     expect(texts).toContain("RULE-SET,geolocation-!cn,DIRECT");
-    expect(texts).toContain("RULE-SET,cn,DIRECT");
+    expect(texts).toContain("AND,((RULE-SET,cn),(NOT,((AND,((NETWORK,udp),(DST-PORT,3478),(DOMAIN,stun.voip.blackberry.com)))))),DIRECT");
     expect(texts).toContain("RULE-SET,geolocation-cn,DIRECT");
     expect(texts.at(-1)).toBe("MATCH,🐟 漏网之鱼");
     expect(persisted).toEqual([

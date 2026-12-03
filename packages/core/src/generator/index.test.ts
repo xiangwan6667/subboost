@@ -36,6 +36,7 @@ describe("generateClashConfig", () => {
 
     const policy = config.dns?.["nameserver-policy"] ?? {};
     expect(Object.keys(policy)).toEqual([
+      "github.com",
       "raw.githubusercontent.com",
       "rule-set:subboost-dns-google-gemini,subboost-dns-openai,subboost-dns-anthropic,subboost-dns-category-ai-chat-!cn,subboost-dns-youtube,subboost-dns-google",
       "rule-set:private,geolocation-cn",
@@ -57,6 +58,30 @@ describe("generateClashConfig", () => {
       }
     }
     expect(config.rules?.some((rule) => rule.startsWith("RULE-SET,openai,"))).toBe(false);
+  });
+
+  it("links comment-free editor YAML and legacy templates after a YAML round trip", () => {
+    const options = { nodes: [ssNode()], template: "minimal" as const };
+    const expected = generateClashConfig(options);
+    const parsed = loadMihomoYaml(DEFAULT_BASE_CONFIG_YAML) as Record<string, unknown>;
+    for (const legacy of [false, true]) {
+      if (legacy) delete parsed["x-subboost-dns-policy"];
+      const actual = generateClashConfig({ ...options, userConfig: { dnsYaml: JSON.stringify(parsed) } });
+      expect(actual).toEqual(expected);
+      expect(actual).not.toHaveProperty("x-subboost-dns-policy");
+      expect(actual.dns?.["fake-ip-filter"]).toContain("global.stun.twilio.com");
+    }
+  });
+
+  it("reports missing DNS rule sets in managed mode and honors explicit opt-out", () => {
+    const options = { nodes: [ssNode()] };
+    const base = { dns: { "nameserver-policy": { "rule-set:missing": "system" } } };
+    const generate = (managed: boolean) => generateClashConfig({
+      ...options, userConfig: { dnsYaml: JSON.stringify({ ...base, "x-subboost-dns-policy": managed }) },
+    });
+    expect(() => generate(true)).toThrow(/missing/);
+    expect(generate(false).dns).toEqual(base.dns);
+    expect(generate(false)).not.toHaveProperty("x-subboost-dns-policy");
   });
 
   it("keeps built-in DNS links when the editor changes other base settings", () => {
@@ -115,6 +140,15 @@ describe("generateClashConfig", () => {
       ...options,
       userConfig: { ruleProviderBaseUrl: "https://mirror.example.test" },
     });
+    expect(useMirror.dns?.["nameserver-policy"]?.["mirror.example.test"]).toEqual(useMirror.dns?.nameserver);
+    expect(useMirror.dns?.["nameserver-policy"]).not.toHaveProperty(["raw.githubusercontent.com"]);
+    const base = loadMihomoYaml(DEFAULT_BASE_CONFIG_YAML) as { dns: { "nameserver-policy": Record<string, unknown> } };
+    base.dns["nameserver-policy"]["mirror.example.test"] = "system";
+    const custom = generateClashConfig({
+      ...options,
+      userConfig: { ruleProviderBaseUrl: "https://mirror.example.test", dnsYaml: JSON.stringify(base) },
+    });
+    expect(custom.dns?.["nameserver-policy"]?.["mirror.example.test"]).toBe("system");
     for (const name of ["cn-ip", "subboost-dns-openai"]) {
       expect(useMirror["rule-providers"]?.[name]?.url).toMatch(/^https:\/\/mirror\.example\.test\//);
     }

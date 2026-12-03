@@ -175,7 +175,7 @@ describe("moved rule ownership", () => {
     });
     const active = make("DIRECT");
     expect(active.rules).toContain("NOT,((RULE-SET,cn)),DIRECT");
-    expect((active.rules as string[]).some((rule) => rule.startsWith("RULE-SET,cn,"))).toBe(false);
+    expect((active.rules as string[]).some((rule) => (rule.startsWith("RULE-SET,cn,") || rule.startsWith("AND,((RULE-SET,cn),")))).toBe(false);
     expect(active["rule-providers"]).toHaveProperty("cn.url", "https://local.subboost.test/rules/geosite/cn.mrs");
     const inactive = make({ kind: "module", id: "cn" });
     expect(inactive.rules).not.toContain("NOT,((RULE-SET,cn)),DIRECT");
@@ -192,7 +192,7 @@ describe("moved rule ownership", () => {
         ruleProviderBaseUrl: "https://local.subboost.test/rules" },
     });
     expect(config["rule-providers"]).toHaveProperty("cn.url", "https://local.subboost.test/rules/geosite/own-cn.mrs");
-    expect((config.rules as string[]).some((rule) => rule.startsWith("RULE-SET,cn,"))).toBe(false);
+    expect((config.rules as string[]).some((rule) => (rule.startsWith("RULE-SET,cn,") || rule.startsWith("AND,((RULE-SET,cn),")))).toBe(false);
   });
 
   it("keeps explicit available policy targets and suppresses missing targets", () => {

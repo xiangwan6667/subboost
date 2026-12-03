@@ -19,7 +19,7 @@ import {
   generateDialerProxyGroups, 
   applyDialerProxy 
 } from "./chain";
-import { DEFAULT_DNS_CONFIG, resolveDefaultDnsPolicy } from "./dns";
+import { DEFAULT_DNS_CONFIG, hasLegacyDefaultDnsPolicy, resolveDefaultDnsPolicy } from "./dns";
 import { resolveProxyGroupModuleName } from "@subboost/core/proxy-group-name";
 import type { ParsedNode } from "@subboost/core/types/node";
 import type {
@@ -220,8 +220,6 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
   assertNoGeneratedSectionsInBaseConfig(baseConfig);
   const baseConfigRecord = baseConfig as unknown as Record<string, unknown>;
   const shouldUseDefaultBaseSections = !hasExplicitBaseConfigYaml;
-  const shouldResolveDefaultDns = shouldUseDefaultBaseSections ||
-    baseConfigYaml.split(/\r?\n/).some((line) => line.trim() === DEFAULT_DNS_POLICY_COMMENT);
   const baseConfigClientFingerprint =
     typeof baseConfigRecord["global-client-fingerprint"] === "string" && baseConfigRecord["global-client-fingerprint"].trim()
       ? String(baseConfigRecord["global-client-fingerprint"]).trim()
@@ -395,9 +393,16 @@ export function generateClashConfig(options: GenerateOptions): ClashConfig {
     allowLan: config.allowLan,
   }) as Record<string, unknown>;
 
-  const baseTopLevelPatch = shouldUseDefaultBaseSections
+  const { "x-subboost-dns-policy": managedDns, ...baseTopLevelPatch } = shouldUseDefaultBaseSections
     ? defaultBaseConfigPatch
     : normalizeBaseConfigPatch(baseConfigRecord);
+  if (managedDns !== undefined && typeof managedDns !== "boolean") {
+    throw new BaseConfigYamlError("x-subboost-dns-policy 必须是布尔值。");
+  }
+  const shouldResolveDefaultDns = managedDns ?? (
+    baseConfigYaml.split(/\r?\n/).some((line) => line.trim() === DEFAULT_DNS_POLICY_COMMENT) ||
+    hasLegacyDefaultDnsPolicy(baseTopLevelPatch)
+  );
 
   const proxyGroups = (() => {
     const allGroups = generateProxyGroups(generateOpts);
