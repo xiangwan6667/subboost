@@ -63,9 +63,10 @@ describe("default config builders", () => {
     });
     expect(patch.dns).toMatchObject({
       enable: true,
-      listen: "0.0.0.0:1053",
-      "prefer-h3": true,
+      listen: "127.0.0.1:1053",
+      "prefer-h3": false,
       "respect-rules": true,
+      nameserver: ["system", "https://223.5.5.5/dns-query", "https://doh.pub/dns-query"],
       "proxy-server-nameserver": ["https://223.5.5.5/dns-query", "https://doh.pub/dns-query"],
       "nameserver-policy": { "geosite:geolocation-!cn": ["tls://8.8.8.8", "tls://1.1.1.1"] },
     });
