@@ -5,16 +5,24 @@ import { buildBuiltinRuleProvider } from "./rule-provider";
 export const DEFAULT_DNS_CONFIG = DEFAULT_BASE_CONFIG.dns;
 
 const ruleSetPrefix = "rule-set:";
-const defaultPolicy = DEFAULT_DNS_CONFIG["nameserver-policy"] ?? {};
+// Saved editor templates used DNS-only rule providers before the switch to geosite.
+const legacyProxyDns = ["https://1.1.1.1/dns-query#Proxy","https://8.8.8.8/dns-query#Proxy"];
+const legacyDirectDns = ["https://223.5.5.5/dns-query#DIRECT","https://1.12.12.12/dns-query#DIRECT"];
+const legacyPolicy = {
+  "rule-set:google-gemini,openai,anthropic,category-ai-chat-!cn,youtube,google": legacyProxyDns,
+  "rule-set:private,geolocation-cn": legacyDirectDns,
+  "rule-set:geolocation-!cn": legacyProxyDns,
+  "rule-set:cn": legacyDirectDns,
+};
 // Older editor exports could lose all YAML comments on save.
 export function hasLegacyDefaultDnsPolicy(config: ClashConfig): boolean {
   const policy = config.dns?.["nameserver-policy"];
-  return !!policy && Object.entries(defaultPolicy).every(([selector, servers]) =>
+  return !!policy && Object.entries(legacyPolicy).every(([selector, servers]) =>
     JSON.stringify(policy[selector]) === JSON.stringify(servers));
 }
 
 const defaultDnsRuleSets = new Set(
-  Object.keys(DEFAULT_DNS_CONFIG["nameserver-policy"] ?? {})
+  Object.keys(legacyPolicy)
     .filter((selector) => selector.startsWith(ruleSetPrefix))
     .flatMap((selector) => selector.slice(ruleSetPrefix.length).split(",")),
 );

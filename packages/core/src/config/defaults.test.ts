@@ -21,7 +21,7 @@ describe("default config builders", () => {
       cnIpNoResolve: true,
       experimentalCnUseCnRuleSet: true,
       dnsYaml: "",
-      mixedPort: 7897,
+      mixedPort: 7890,
       allowLan: false,
     });
     expect(config.enabledGroups).toContain("select");
@@ -40,13 +40,15 @@ describe("default config builders", () => {
       "mixed-port": 12345,
       "allow-lan": true,
       mode: "rule",
-      "log-level": "info",
+      "log-level": "warning",
       ipv6: false,
       "keep-alive-interval": 30,
       "keep-alive-idle": 600,
       tun: {
-        enable: false,
+        enable: true,
         stack: "mixed",
+        mtu: 9000,
+        "route-exclude-address": ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"],
         "strict-route": true,
         "dns-hijack": ["any:53", "tcp://any:53"],
       },
@@ -56,15 +58,16 @@ describe("default config builders", () => {
       },
       sniffer: {
         enable: true,
-        "parse-pure-ip": true,
+        "skip-domain": ["Mijia Cloud", "+.push.apple.com"],
       },
     });
     expect(patch.dns).toMatchObject({
       enable: true,
-      "cache-algorithm": "arc",
-      "respect-rules": false,
-      "proxy-server-nameserver": patch.dns?.nameserver,
-      "direct-nameserver": patch.dns?.nameserver,
+      listen: "0.0.0.0:1053",
+      "prefer-h3": true,
+      "respect-rules": true,
+      "proxy-server-nameserver": ["https://223.5.5.5/dns-query", "https://doh.pub/dns-query"],
+      "nameserver-policy": { "geosite:geolocation-!cn": ["tls://8.8.8.8", "tls://1.1.1.1"] },
     });
     expect(patch.dns).not.toHaveProperty("fallback");
 

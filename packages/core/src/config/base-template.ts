@@ -3,145 +3,83 @@ import type { ClashConfig, DNSConfig } from "../types/config";
 
 export const DEFAULT_DNS_POLICY_COMMENT = "# SubBoost 自动关联下方 DNS 分流的内置规则集和 #Proxy。";
 
-export const DEFAULT_BASE_CONFIG_YAML = `# 基础配置
-# 生成时自动关联 DNS 规则集、规则源域名和 #Proxy；设为 false 可完全自定义。
-x-subboost-dns-policy: true
-mixed-port: 7897
+export const DEFAULT_BASE_CONFIG_YAML = `mixed-port: 7890
 allow-lan: false
 mode: rule
-log-level: info
+log-level: warning
+ipv6: false
+find-process-mode: strict
 unified-delay: true
 tcp-concurrent: true
-find-process-mode: strict
-ipv6: false
 keep-alive-interval: 30
 keep-alive-idle: 600
-
-tun:
-  enable: false
-  stack: mixed
-  auto-route: true
-  strict-route: true
-  auto-detect-interface: true
-  dns-hijack: ["any:53", "tcp://any:53"]
-  mtu: 1500
-
-# DNS 配置
-dns:
-  enable: true
-  listen: "127.0.0.1:5335"
-  ipv6: false
-  cache-algorithm: arc
-  prefer-h3: false
-  use-hosts: true
-  use-system-hosts: false
-  enhanced-mode: fake-ip
-  fake-ip-range: 198.18.0.1/16
-  respect-rules: false
-  default-nameserver:
-    - "https://223.5.5.5/dns-query"
-    - "https://1.12.12.12/dns-query"
-  nameserver: &encrypted_dns
-    - "https://223.5.5.5/dns-query#DIRECT"
-    - "https://1.12.12.12/dns-query#DIRECT"
-  proxy-server-nameserver: *encrypted_dns
-  direct-nameserver: *encrypted_dns
-  direct-nameserver-follow-policy: false
-  nameserver-policy:
-    "rule-set:google-gemini,openai,anthropic,category-ai-chat-!cn,youtube,google": &overseas_dns ["https://1.1.1.1/dns-query#Proxy","https://8.8.8.8/dns-query#Proxy"]
-    "rule-set:private,geolocation-cn": *encrypted_dns
-    "rule-set:geolocation-!cn": *overseas_dns
-    "rule-set:cn": *encrypted_dns
-  fake-ip-filter:
-    - "*.lan"
-    - "stun.*.*.*"
-    - "stun.*.*"
-    - "global.stun.twilio.com"
-    - "time.windows.com"
-    - "time.nist.gov"
-    - "time.apple.com"
-    - "time.asia.apple.com"
-    - "*.ntp.org.cn"
-    - "*.openwrt.pool.ntp.org"
-    - "time1.cloud.tencent.com"
-    - "time.ustc.edu.cn"
-    - "pool.ntp.org"
-    - "ntp.ubuntu.com"
-    - "ntp.aliyun.com"
-    - "ntp1.aliyun.com"
-    - "ntp2.aliyun.com"
-    - "ntp3.aliyun.com"
-    - "ntp4.aliyun.com"
-    - "ntp5.aliyun.com"
-    - "ntp6.aliyun.com"
-    - "ntp7.aliyun.com"
-    - "time1.aliyun.com"
-    - "time2.aliyun.com"
-    - "time3.aliyun.com"
-    - "time4.aliyun.com"
-    - "time5.aliyun.com"
-    - "time6.aliyun.com"
-    - "time7.aliyun.com"
-    - "*.time.edu.cn"
-    - "time1.apple.com"
-    - "time2.apple.com"
-    - "time3.apple.com"
-    - "time4.apple.com"
-    - "time5.apple.com"
-    - "time6.apple.com"
-    - "time7.apple.com"
-    - "time1.google.com"
-    - "time2.google.com"
-    - "time3.google.com"
-    - "time4.google.com"
-    - "music.163.com"
-    - "*.music.163.com"
-    - "*.126.net"
-    - "musicapi.taihe.com"
-    - "music.taihe.com"
-    - "songsearch.kugou.com"
-    - "trackercdn.kugou.com"
-    - "*.kuwo.cn"
-    - "api-jooxtt.sanook.com"
-    - "api.joox.com"
-    - "joox.com"
-    - "y.qq.com"
-    - "*.y.qq.com"
-    - "streamoc.music.tc.qq.com"
-    - "mobileoc.music.tc.qq.com"
-    - "isure.stream.qqmusic.qq.com"
-    - "dl.stream.qqmusic.qq.com"
-    - "aqqmusic.tc.qq.com"
-    - "amobile.music.tc.qq.com"
-    - "*.xiami.com"
-    - "*.music.migu.cn"
-    - "music.migu.cn"
-    - "*.msftconnecttest.com"
-    - "*.msftncsi.com"
-    - "localhost.ptlogin2.qq.com"
-    - "*.*.*.srv.nintendo.net"
-    - "*.*.stun.playstation.net"
-    - "xbox.*.*.microsoft.com"
-    - "*.ipv6.microsoft.com"
-    - "*.*.xboxlive.com"
-    - "speedtest.cros.wr.pvp.net"
+geodata-mode: true
+geodata-loader: memconservative
+geosite-matcher: succinct
 
 # 配置文件管理
-profile:
-  store-selected: true
-  store-fake-ip: true
-# 域名/流量嗅探
+profile: { store-selected: true, store-fake-ip: true }
+
+geox-url:
+  geoip:   "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
+  geosite: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"
+  mmdb:    "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/country.mmdb"
+
+# ── TUN ───────────────────────────────────────────────────────
+tun:
+  enable: true
+  stack: mixed
+  device: mihomo
+  dns-hijack: ["any:53", "tcp://any:53"]
+  auto-detect-interface: true
+  auto-route: true
+  strict-route: true
+  mtu: 9000
+  route-exclude-address: ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"]
+
+# ── 嗅探 ──────────────────────────────────────────────────────
 sniffer:
   enable: true
-  parse-pure-ip: true
   sniff:
-    TLS:
-      ports: [443, 8443]
-    HTTP:
-      ports: [80, 8080-8880]
-      override-destination: true
-    QUIC:
-      ports: [443, 8443]`;
+    HTTP:  { ports: [80, 8080-8880], override-destination: true }
+    TLS:   { ports: [443, 8443] }
+    QUIC:  { ports: [443, 8443] }
+  skip-domain:
+    - "Mijia Cloud"
+    - "+.push.apple.com"
+
+# ── DNS ───────────────────────────────────────────────────────
+dns:
+  enable: true
+  listen: 0.0.0.0:1053
+  ipv6: false
+  prefer-h3: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  respect-rules: true
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "+.stun.*.*"
+    - "+.stun.*.*.*"
+    - "time.*.com"
+    - "+.xboxlive.com"
+    - "+.nintendo.net"
+    - "+.push.apple.com"
+  proxy-server-nameserver:
+    - https://223.5.5.5/dns-query
+    - https://doh.pub/dns-query
+  nameserver-policy:
+    "geosite:cn,private":
+      - https://223.5.5.5/dns-query
+      - https://doh.pub/dns-query
+    "geosite:geolocation-!cn":
+      - "tls://8.8.8.8"
+      - "tls://1.1.1.1"
+  nameserver:
+    - system
+    - https://223.5.5.5/dns-query
+    - https://doh.pub/dns-query`;
 
 export const DEFAULT_BASE_CONFIG = loadMihomoYaml(DEFAULT_BASE_CONFIG_YAML) as ClashConfig & {
   "mixed-port": number;

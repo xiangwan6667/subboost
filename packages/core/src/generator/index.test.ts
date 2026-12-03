@@ -17,15 +17,26 @@ function ssNode(patch: Partial<ParsedNode> = {}): ParsedNode {
   } as ParsedNode;
 }
 
+// Minimal saved editor input from the rule-set based template.
+const legacyDnsYaml = JSON.stringify({ dns: {
+  nameserver: ["https://223.5.5.5/dns-query#DIRECT","https://1.12.12.12/dns-query#DIRECT"],
+  "nameserver-policy": {
+    "rule-set:google-gemini,openai,anthropic,category-ai-chat-!cn,youtube,google": ["https://1.1.1.1/dns-query#Proxy","https://8.8.8.8/dns-query#Proxy"],
+    "rule-set:private,geolocation-cn": ["https://223.5.5.5/dns-query#DIRECT","https://1.12.12.12/dns-query#DIRECT"],
+    "rule-set:geolocation-!cn": ["https://1.1.1.1/dns-query#Proxy","https://8.8.8.8/dns-query#Proxy"],
+    "rule-set:cn": ["https://223.5.5.5/dns-query#DIRECT","https://1.12.12.12/dns-query#DIRECT"],
+  },
+} });
+
 const REALITY_PUBLIC_KEY = "A".repeat(43);
 
 describe("generateClashConfig", () => {
-  it("links the default DNS policy to generated providers and the displayed proxy group", () => {
+  it("links the legacy DNS policy to generated providers and the displayed proxy group", () => {
     const options = {
       nodes: [ssNode()],
       template: "minimal" as const,
       proxyGroupNameOverrides: { select: "🚀 Main Proxy" },
-      userConfig: { showGroupEmoji: false },
+      userConfig: { showGroupEmoji: false, dnsYaml: legacyDnsYaml },
     };
     const config = generateClashConfig(options);
     expect(loadMihomoYaml(generateClashYaml(options))).toMatchObject({
@@ -60,17 +71,15 @@ describe("generateClashConfig", () => {
     expect(config.rules?.some((rule) => rule.startsWith("RULE-SET,openai,"))).toBe(false);
   });
 
-  it("links comment-free editor YAML and legacy templates after a YAML round trip", () => {
-    const options = { nodes: [ssNode()], template: "minimal" as const };
-    const expected = generateClashConfig(options);
-    const parsed = loadMihomoYaml(DEFAULT_BASE_CONFIG_YAML) as Record<string, unknown>;
-    for (const legacy of [false, true]) {
-      if (legacy) delete parsed["x-subboost-dns-policy"];
-      const actual = generateClashConfig({ ...options, userConfig: { dnsYaml: JSON.stringify(parsed) } });
-      expect(actual).toEqual(expected);
-      expect(actual).not.toHaveProperty("x-subboost-dns-policy");
-      expect(actual.dns?.["fake-ip-filter"]).toContain("global.stun.twilio.com");
-    }
+  it.each(["minimal", "standard", "full"] as const)("uses the same geosite policy with and without the %s editor", (template) => {
+    const options = { nodes: [ssNode()], template };
+    const defaults = generateClashConfig(options);
+    const parsed = loadMihomoYaml(DEFAULT_BASE_CONFIG_YAML);
+    const actual = generateClashConfig({ ...options, userConfig: { dnsYaml: JSON.stringify(parsed) } });
+    expect(actual).toEqual(defaults);
+    expect(Object.keys(actual.dns?.["nameserver-policy"] ?? {})).toEqual(["geosite:cn,private", "geosite:geolocation-!cn"]);
+    expect(Object.keys(actual["rule-providers"] ?? {}).some((id) => id.startsWith("subboost-dns-"))).toBe(false);
+    expect(actual).not.toHaveProperty("x-subboost-dns-policy");
   });
 
   it("reports missing DNS rule sets in managed mode and honors explicit opt-out", () => {
@@ -86,10 +95,10 @@ describe("generateClashConfig", () => {
 
   it("keeps built-in DNS links when the editor changes other base settings", () => {
     const options = { nodes: [ssNode()], proxyGroupNameOverrides: { select: "A&B" } };
-    const defaults = generateClashConfig(options);
+    const defaults = generateClashConfig({ ...options, userConfig: { dnsYaml: legacyDnsYaml } });
     const edited = generateClashConfig({
       ...options,
-      userConfig: { dnsYaml: DEFAULT_BASE_CONFIG_YAML.replace("mixed-port: 7897", "mixed-port: 17897") },
+      userConfig: { dnsYaml: `mixed-port: 17897\ndns: ${JSON.stringify(JSON.parse(legacyDnsYaml).dns)}` },
     });
     expect(edited).toEqual({ ...defaults, "mixed-port": 17897 });
     expect(edited["proxy-groups"]).toContainEqual({
@@ -107,6 +116,7 @@ describe("generateClashConfig", () => {
     const config = generateClashConfig({
       nodes: [ssNode()],
       template: "minimal",
+      userConfig: { dnsYaml: legacyDnsYaml },
       customRuleSets: [{
         id: "openai",
         name: "Custom IPs",
@@ -138,7 +148,7 @@ describe("generateClashConfig", () => {
 
     const useMirror = generateClashConfig({
       ...options,
-      userConfig: { ruleProviderBaseUrl: "https://mirror.example.test" },
+      userConfig: { dnsYaml: legacyDnsYaml, ruleProviderBaseUrl: "https://mirror.example.test" },
     });
     expect(useMirror.dns?.["nameserver-policy"]?.["mirror.example.test"]).toEqual(useMirror.dns?.nameserver);
     expect(useMirror.dns?.["nameserver-policy"]).not.toHaveProperty(["raw.githubusercontent.com"]);
